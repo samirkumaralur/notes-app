@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Notes App — Deploy to GCP with GitHub auto-deploy</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --ink: #1a1a1a;
+    --muted: #5b6470;
+    --line: #e6e8ec;
+    --accent: #1a73e8;
+    --accent-soft: #e8f0fe;
+    --code-bg: #0d1117;
+    --code-ink: #e6edf3;
+    --code-comment: #8b949e;
+    --warn-bg: #fff8e1;
+    --warn-line: #f0c14a;
+    --ok-bg: #e8f5e9;
+    --ok-line: #66bb6a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+    font-size: 16px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    max-width: 1280px;
+    margin: 0 auto;
+    min-height: 100vh;
+  }
+  aside {
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    padding: 24px 18px;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+    overflow-y: auto;
+  }
+  aside h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 18px 0 8px;
+  }
+  aside ol {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 16px;
+  }
+  aside li { margin: 4px 0; }
+  aside a {
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 14px;
+    display: block;
+    padding: 4px 6px;
+    border-radius: 4px;
+  }
+  aside a:hover { background: var(--accent-soft); color: var(--accent); }
+  main {
+    padding: 40px 56px 80px;
+    max-width: 920px;
+  }
+  h1 {
+    font-size: 32px;
+    margin: 0 0 8px;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 17px;
+    margin: 0 0 28px;
+  }
+  h2.section {
+    font-size: 22px;
+    margin: 48px 0 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    letter-spacing: -0.01em;
+  }
+  h2.section .step-num {
+    display: inline-block;
+    width: 28px; height: 28px;
+    background: var(--accent);
+    color: #fff;
+    text-align: center;
+    line-height: 28px;
+    border-radius: 50%;
+    font-size: 14px;
+    margin-right: 10px;
+    font-weight: 600;
+    vertical-align: 2px;
+  }
+  h3 {
+    font-size: 17px;
+    margin: 24px 0 8px;
+  }
+  p, li { font-size: 15px; }
+  code:not(pre code) {
+    background: #f1f3f5;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.92em;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+  }
+  .codeblock {
+    position: relative;
+    margin: 14px 0;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #1f2630;
+  }
+  .codeblock pre {
+    margin: 0;
+    padding: 14px 16px;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+  }
+  .codeblock pre code { background: none; color: inherit; padding: 0; }
+  .copy-btn {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: rgba(255,255,255,0.08);
+    color: #c9d1d9;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.15); }
+  .copy-btn.copied { background: #2ea043; border-color: #2ea043; color: #fff; }
+  .callout {
+    border-left: 4px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 12px 16px;
+    margin: 16px 0;
+    border-radius: 0 6px 6px 0;
+    font-size: 14.5px;
+  }
+  .callout.warn { border-left-color: var(--warn-line); background: var(--warn-bg); }
+  .callout.ok { border-left-color: var(--ok-line); background: var(--ok-bg); }
+  .callout strong { display: block; margin-bottom: 2px; }
+  .meta {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 24px;
+  }
+  .meta div { font-size: 14px; }
+  .meta strong { color: var(--muted); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  hr { border: none; border-top: 1px solid var(--line); margin: 32px 0; }
+  a { color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { background: #f7f8fa; font-weight: 600; }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--line); }
+    main { padding: 24px 20px 60px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<aside>
+  <h2>Setup</h2>
+  <ol>
+    <li><a href="#prereq">0. Prerequisites</a></li>
+    <li><a href="#project">1. GCP project</a></li>
+    <li><a href="#apis">2. Enable APIs</a></li>
+    <li><a href="#bucket">3. GCS bucket</a></li>
+    <li><a href="#registry">4. Artifact Registry</a></li>
+    <li><a href="#secrets">5. Secrets</a></li>
+    <li><a href="#sa">6. Runtime SA</a></li>
+  </ol>
+  <h2>Git + auto-deploy</h2>
+  <ol>
+    <li><a href="#git">7. Push to GitHub</a></li>
+    <li><a href="#connect">8. Connect repo</a></li>
+    <li><a href="#trigger">9. Create trigger</a></li>
+    <li><a href="#cb-perms">10. Cloud Build perms</a></li>
+    <li><a href="#first-push">11. First push</a></li>
+    <li><a href="#open">12. Open the site</a></li>
+  </ol>
+  <h2>Reference</h2>
+  <ol>
+    <li><a href="#updates">Pushing updates</a></li>
+    <li><a href="#logs">Logs &amp; debug</a></li>
+    <li><a href="#name">Pick a website name (free)</a></li>
+    <li><a href="#teardown">Teardown</a></li>
+    <li><a href="#trouble">Troubleshooting</a></li>
+  </ol>
+</aside>
+
+<main>
+  <h1>Deploy the Notes app to GCP</h1>
+  <p class="subtitle">Two Cloud Run services (API + web), GCS for attachments, Secret Manager for keys, and a Cloud Build trigger so every <code>git push</code> auto-deploys.</p>
+
+  <div class="meta">
+    <div><strong>Time</strong>~45 min first time<br/>~3 min per push after</div>
+    <div><strong>Cost</strong>~$0–2/month<br/>(Cloud Run scales to zero)</div>
+    <div><strong>Stack</strong>Cloud Run · Cloud Build · GCS · Secret Manager · Artifact Registry</div>
+    <div><strong>Trigger</strong>GitHub → Cloud Build → Cloud Run</div>
+  </div>
+
+  <div class="callout">
+    <strong>Before you start</strong>
+    Set your shell variables once. Every command below reads from them, so don't open a new terminal mid-way without re-exporting.
+  </div>
+
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Pick a unique project ID (lowercase, digits, dashes). Replace &lt;YOU&gt;.
+export PROJECT_ID="samlearns"
+export REGION="asia-south1"            # Mumbai — closest to your Turso region
+export BUCKET="$PROJECT_ID-attachments"
+export SA_EMAIL="notes-api-sa@$PROJECT_ID.iam.gserviceaccount.com"
+export REPO="notes-app"</code></pre></div>
+
+  <!-- ─────────── 0. Prerequisites ─────────── -->
+  <h2 class="section" id="prereq"><span class="step-num">0</span>Prerequisites</h2>
+  <p>Install the Google Cloud SDK if you don't have it:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>brew install --cask google-cloud-sdk</code></pre></div>
+  <p>Then authenticate:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud --version
+gcloud auth login
+gcloud auth application-default login</code></pre></div>
+  <div class="callout warn">
+    <strong>Billing required</strong>
+    Cloud Run won't deploy without a billing account linked. Free tier covers light personal usage — you won't be charged unexpectedly.
+  </div>
+
+  <!-- ─────────── 1. Project ─────────── -->
+  <h2 class="section" id="project"><span class="step-num">1</span>Create the GCP project</h2>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud projects create $PROJECT_ID --name="Notes App"
+gcloud config set project $PROJECT_ID
+gcloud config set run/region $REGION</code></pre></div>
+  <p>Link a billing account (open the link, pick your account):</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>echo "https://console.cloud.google.com/billing/linkedaccount?project=$PROJECT_ID"</code></pre></div>
+  <p>Or via CLI if you know your billing account ID:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud beta billing accounts list
+gcloud beta billing projects link $PROJECT_ID --billing-account=&lt;BILLING_ACCOUNT_ID&gt;</code></pre></div>
+
+  <!-- ─────────── 2. APIs ─────────── -->
+  <h2 class="section" id="apis"><span class="step-num">2</span>Enable required APIs</h2>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud services enable \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com \
+  storage.googleapis.com \
+  secretmanager.googleapis.com \
+  iamcredentials.googleapis.com</code></pre></div>
+  <p>Takes ~1 minute.</p>
+
+  <!-- ─────────── 3. Bucket ─────────── -->
+  <h2 class="section" id="bucket"><span class="step-num">3</span>Create the GCS attachments bucket</h2>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud storage buckets create gs://$BUCKET \
+  --location=$REGION \
+  --uniform-bucket-level-access \
+  --public-access-prevention</code></pre></div>
+  <p>Private bucket — the API serves signed URLs.</p>
+
+  <!-- ─────────── 4. Registry ─────────── -->
+  <h2 class="section" id="registry"><span class="step-num">4</span>Create an Artifact Registry repo</h2>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud artifacts repositories create $REPO \
+  --repository-format=docker \
+  --location=$REGION \
+  --description="Notes app container images"</code></pre></div>
+
+  <!-- ─────────── 5. Secrets ─────────── -->
+  <h2 class="section" id="secrets"><span class="step-num">5</span>Store secrets in Secret Manager</h2>
+
+  <div class="callout">
+    <strong>How secrets reach your code</strong>
+    GCP <strong>Secret Manager</strong> stores them encrypted at rest. <strong>Cloud Run</strong> mounts each one as an environment variable when the container starts, using the <code>--set-secrets</code> flag in step 6. Your code reads them with plain <code>process.env.X</code> — no GCP SDK calls needed, no secrets in git, nothing on disk.
+  </div>
+
+  <p>Use values from your local <code>server/.env</code>.</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Turso DB token
+echo -n "&lt;paste TURSO_AUTH_TOKEN here&gt;" | gcloud secrets create turso-auth-token --data-file=-
+
+# Fresh JWT signing secret for prod (do NOT reuse local one)
+openssl rand -hex 32 | gcloud secrets create jwt-secret --data-file=-
+
+# Resend API key (optional — skip if you don't have one)
+echo -n "&lt;paste RESEND_API_KEY here&gt;" | gcloud secrets create resend-api-key --data-file=-</code></pre></div>
+
+  <p>Verify they were stored:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud secrets list
+gcloud secrets versions access latest --secret=jwt-secret   # prints the value</code></pre></div>
+
+  <h3>Mapping: Secret Manager → env var → code</h3>
+  <p>The <code>--set-secrets</code> flag in step 6 wires these together. This is what the running API container sees:</p>
+  <table>
+    <tr><th>Secret name (GCP)</th><th>Env var (container)</th><th>Read by</th></tr>
+    <tr><td><code>turso-auth-token</code></td><td><code>TURSO_AUTH_TOKEN</code></td><td><a href="server/db.js#L7">server/db.js:7</a></td></tr>
+    <tr><td><code>jwt-secret</code></td><td><code>JWT_SECRET</code></td><td><a href="server/middleware/auth.js#L9">server/middleware/auth.js:9</a></td></tr>
+    <tr><td><code>resend-api-key</code></td><td><code>RESEND_API_KEY</code></td><td>email service (optional)</td></tr>
+  </table>
+  <p>The flag syntax is <code>ENV_VAR_NAME=secret-name:version</code> (use <code>:latest</code> to always pick up the newest version on the next cold start).</p>
+
+  <h3>Adding a new secret later</h3>
+  <p>Three steps — all copy-pastable:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># 1. Store it
+echo -n "&lt;value&gt;" | gcloud secrets create my-new-secret --data-file=-
+
+# 2. Let the runtime SA read it
+gcloud secrets add-iam-policy-binding my-new-secret \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/secretmanager.secretAccessor"
+
+# 3. Mount it on the API service as an env var
+gcloud run services update notes-api \
+  --region=$REGION \
+  --update-secrets="MY_NEW_SECRET=my-new-secret:latest"
+
+# Then in your code:
+#   const x = process.env.MY_NEW_SECRET;</code></pre></div>
+
+  <h3>Rotating a secret</h3>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Add a new version (the old one stays around but :latest now points here)
+echo -n "&lt;new value&gt;" | gcloud secrets versions add jwt-secret --data-file=-
+
+# Force the API to pick it up immediately (otherwise it loads on next cold start)
+gcloud run services update notes-api --region=$REGION \
+  --update-env-vars="ROTATE_TOKEN=$(date +%s)"</code></pre></div>
+
+  <!-- ─────────── 6. Runtime SA ─────────── -->
+  <h2 class="section" id="sa"><span class="step-num">6</span>Create the runtime service account</h2>
+  <p>This is the identity the API runs as. It gets read/write on the bucket and read on secrets.</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud iam service-accounts create notes-api-sa \
+  --display-name="Notes API runtime SA"
+
+# Read/write the attachments bucket
+gcloud storage buckets add-iam-policy-binding gs://$BUCKET \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/storage.objectAdmin"
+
+# Required for V4 signed URLs (the SA signs URLs for itself)
+gcloud iam service-accounts add-iam-policy-binding $SA_EMAIL \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/iam.serviceAccountTokenCreator"
+
+# Read access to each secret
+for SECRET in turso-auth-token jwt-secret resend-api-key; do
+  gcloud secrets add-iam-policy-binding $SECRET \
+    --member="serviceAccount:$SA_EMAIL" \
+    --role="roles/secretmanager.secretAccessor" 2&gt;/dev/null || true
+done
+
+# The API also needs static env vars (DB URL, app name, etc.)
+# These get applied on the first build via cloudbuild.yaml — but env vars set
+# directly via `gcloud run deploy` flags aren't in the pipeline. So set them
+# once now on a placeholder service so they're remembered:
+gcloud run deploy notes-api \
+  --image=us-docker.pkg.dev/cloudrun/container/hello \
+  --region=$REGION \
+  --allow-unauthenticated \
+  --service-account=$SA_EMAIL \
+  --set-env-vars="NODE_ENV=production,APP_NAME=My Notes,TURSO_DATABASE_URL=libsql://notes-app-samiralur.aws-ap-south-1.turso.io,EMAIL_FROM=onboarding@resend.dev,GCP_PROJECT_ID=$PROJECT_ID,GCS_BUCKET_NAME=$BUCKET,FRONTEND_URL=https://placeholder.invalid" \
+  --set-secrets="TURSO_AUTH_TOKEN=turso-auth-token:latest,JWT_SECRET=jwt-secret:latest,RESEND_API_KEY=resend-api-key:latest"</code></pre></div>
+  <div class="callout">
+    <strong>Why the placeholder?</strong>
+    Cloud Run remembers env vars across deployments. The pipeline only updates the image and a couple of vars — so we seed the rest now, once. After this, every <code>git push</code> just swaps in the new image while keeping these settings.
+  </div>
+
+  <!-- ─────────── 7. Push to GitHub ─────────── -->
+  <h2 class="section" id="git"><span class="step-num">7</span>Initialize git &amp; push to GitHub</h2>
+  <p>From the repo root (<code>/Users/samiralur/git/notes-app</code>):</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>cd /Users/samiralur/git/notes-app
+git init -b main
+git add .
+git commit -m "Initial commit: Notes app"</code></pre></div>
+  <p>Create a <strong>private</strong> repo on GitHub via the browser at <a href="https://github.com/new" target="_blank">github.com/new</a>, name it <code>notes-app</code>, do NOT add a README/license. Then:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Replace &lt;YOUR_GH_USER&gt; with your GitHub username
+git remote add origin https://github.com/&lt;YOUR_GH_USER&gt;/notes-app.git
+git push -u origin main</code></pre></div>
+  <div class="callout warn">
+    <strong>Double-check secrets aren't committed</strong>
+    The root <code>.gitignore</code> excludes <code>.env</code>, <code>node_modules</code>, and <code>uploads/</code>. Run <code>git status</code> before the push and confirm no <code>.env</code> file is staged.
+  </div>
+
+  <!-- ─────────── 8. Connect repo ─────────── -->
+  <h2 class="section" id="connect"><span class="step-num">8</span>Connect GitHub to Cloud Build</h2>
+  <p>This is the only step that has to happen in the browser — Cloud Build needs OAuth consent to read your repo.</p>
+  <ol>
+    <li>Open <a href="https://console.cloud.google.com/cloud-build/triggers/connect" target="_blank">Cloud Build → Triggers → Connect Repository</a> (make sure your project is selected in the top bar).</li>
+    <li>Source: <strong>GitHub (Cloud Build GitHub App)</strong> → <em>Continue</em>.</li>
+    <li>Authenticate with GitHub. Install the <strong>Google Cloud Build</strong> GitHub App on your <code>notes-app</code> repo (you can choose "Only select repositories" and pick just this one).</li>
+    <li>Back in the GCP console, select the <code>notes-app</code> repository → <strong>Connect</strong>. Skip "Create a trigger" — we'll do it via CLI in the next step.</li>
+  </ol>
+
+  <!-- ─────────── 9. Create trigger ─────────── -->
+  <h2 class="section" id="trigger"><span class="step-num">9</span>Create the push trigger</h2>
+  <p>The repo already includes <code>cloudbuild.yaml</code> at the root — it builds &amp; deploys both services. Hook it up:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Replace &lt;YOUR_GH_USER&gt; with your GitHub username
+gcloud builds triggers create github \
+  --name="notes-app-deploy-on-push" \
+  --repo-owner=&lt;YOUR_GH_USER&gt; \
+  --repo-name=notes-app \
+  --branch-pattern="^main$" \
+  --build-config=cloudbuild.yaml \
+  --substitutions=_REGION=$REGION,_REPO=$REPO,_RUNTIME_SA=$SA_EMAIL \
+  --region=$REGION</code></pre></div>
+  <p>Verify it was created:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud builds triggers list --region=$REGION</code></pre></div>
+
+  <!-- ─────────── 10. Cloud Build perms ─────────── -->
+  <h2 class="section" id="cb-perms"><span class="step-num">10</span>Grant Cloud Build the right roles</h2>
+  <p>The Cloud Build service account needs to (a) deploy Cloud Run services, (b) act as the runtime SA, and (c) push container images.</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>export PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
+export CB_SA="$PROJECT_NUMBER-compute@developer.gserviceaccount.com"
+
+# Deploy to Cloud Run
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+  --member="serviceAccount:$CB_SA" \
+  --role="roles/run.admin"
+
+# Act as the runtime SA (so Cloud Run can use it)
+gcloud iam service-accounts add-iam-policy-binding $SA_EMAIL \
+  --member="serviceAccount:$CB_SA" \
+  --role="roles/iam.serviceAccountUser"
+
+# Push container images
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+  --member="serviceAccount:$CB_SA" \
+  --role="roles/artifactregistry.writer"
+
+# Read secret-manager bindings (already covered by the runtime SA at runtime,
+# but Cloud Build needs to be able to call `gcloud run deploy` referencing them)
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+  --member="serviceAccount:$CB_SA" \
+  --role="roles/secretmanager.viewer"</code></pre></div>
+  <div class="callout">
+    <strong>Why <code>compute@developer</code>?</strong>
+    Newer GCP projects default Cloud Build to the <em>Compute Engine default service account</em> (<code>PROJECT_NUMBER-compute@…</code>). If your project is older and uses the legacy <code>PROJECT_NUMBER@cloudbuild.gserviceaccount.com</code> instead, set <code>CB_SA</code> to that value above and re-run the bindings. Check via: <code>gcloud builds triggers describe notes-app-deploy-on-push --region=$REGION</code>.
+  </div>
+
+  <!-- ─────────── 11. First push ─────────── -->
+  <h2 class="section" id="first-push"><span class="step-num">11</span>Trigger the first deploy</h2>
+  <p>Either push an empty commit, or trigger the build manually:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Option A — empty commit
+git commit --allow-empty -m "trigger first deploy"
+git push
+
+# Option B — kick off the trigger directly without a commit
+gcloud builds triggers run notes-app-deploy-on-push --branch=main --region=$REGION</code></pre></div>
+  <p>Watch the build live:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>echo "https://console.cloud.google.com/cloud-build/builds?project=$PROJECT_ID"</code></pre></div>
+  <p>First build takes ~6–8 minutes (no layer cache yet). Subsequent pushes are ~3 minutes.</p>
+
+  <!-- ─────────── 12. Open the site ─────────── -->
+  <h2 class="section" id="open"><span class="step-num">12</span>Open your live site</h2>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>export WEB_URL=$(gcloud run services describe notes-web --region=$REGION --format='value(status.url)')
+export API_URL=$(gcloud run services describe notes-api --region=$REGION --format='value(status.url)')
+
+echo "Web: $WEB_URL"
+echo "API: $API_URL"
+
+# Sanity check
+curl -s "$API_URL/api/health"     # → {"ok":true}
+
+# Open in browser (macOS)
+open "$WEB_URL"</code></pre></div>
+  <div class="callout ok">
+    <strong>Done.</strong>
+    The URL printed for <code>$WEB_URL</code> (looks like <code>https://notes-web-xxxxx-el.a.run.app</code>) is your public website link. Share it. Every <code>git push</code> to <code>main</code> will redeploy automatically.
+  </div>
+
+  <hr/>
+
+  <!-- ─────────── Reference: updates ─────────── -->
+  <h2 class="section" id="updates">Pushing updates</h2>
+  <p>Just push to <code>main</code> — the trigger handles the rest:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>git add .
+git commit -m "feat: add markdown preview"
+git push</code></pre></div>
+  <p>Open the build console (printed above) to watch progress. Cloud Run rolls out the new revision once the build finishes; old revisions stay around so rollback is one click in <a href="https://console.cloud.google.com/run" target="_blank">Cloud Run</a>.</p>
+
+  <!-- ─────────── Reference: logs ─────────── -->
+  <h2 class="section" id="logs">Logs &amp; debugging</h2>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Tail API logs
+gcloud run services logs tail notes-api --region=$REGION
+
+# Tail web logs (rare — nginx access log only)
+gcloud run services logs tail notes-web --region=$REGION
+
+# Show the last failed Cloud Build
+gcloud builds list --limit=5 --filter="status=FAILURE"
+gcloud builds log &lt;BUILD_ID&gt;</code></pre></div>
+
+  <!-- ─────────── Pick a name (free) ─────────── -->
+  <h2 class="section" id="name">Pick a website name (free options)</h2>
+  <p>Cloud Run gives you a working URL like <code>https://notes-web-7x4k2lqp-el.a.run.app</code> — functional but ugly. Without buying a domain you have <strong>two free paths</strong>, both wired into GCP. Pick one.</p>
+
+  <h3>Option A — <span class="pill">Recommended</span> Firebase Hosting → free <code>.web.app</code> name</h3>
+  <p>You pick <strong>any unused name</strong> and get <code>https://&lt;name&gt;.web.app</code> + <code>https://&lt;name&gt;.firebaseapp.com</code>, both with auto HTTPS. Firebase forwards every request to your Cloud Run web service — your Cloud Run URL stays as-is underneath.</p>
+
+  <div class="callout ok">
+    <strong>Site already created via the Firebase Console</strong>
+    This guide assumes you've already gone through the Firebase Console UI and reserved your site (e.g. <code>samlearns.web.app</code>). If you haven't, do that first at <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> — Add project → enable on the existing GCP project → Build → Hosting → register a Web app and pick your site name. Then come back here for the wiring.
+  </div>
+
+  <p><strong>1. Set your site name</strong></p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># The site name you reserved in the Firebase Console
+export SITE_NAME="samlearns"</code></pre></div>
+
+  <p><strong>2. Install the Firebase CLI &amp; sign in</strong></p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>npm install -g firebase-tools
+firebase login
+
+# Point the CLI at the GCP project that owns your Firebase site
+firebase use --add   # interactive: pick the project, give it an alias like "default"</code></pre></div>
+
+  <p><strong>3. Create <code>firebase.json</code> in the repo root</strong></p>
+  <p>This file tells Firebase Hosting "for every request, ask the Cloud Run <code>notes-web</code> service":</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>cd /Users/samiralur/git/notes-app
+
+cat &gt; firebase.json &lt;&lt;EOF
+{
+  "hosting": {
+    "site": "$SITE_NAME",
+    "public": "public-stub",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": {
+          "serviceId": "notes-web",
+          "region": "$REGION"
+        }
+      }
+    ]
+  }
+}
+EOF
+
+# Firebase Hosting requires a 'public' dir even if empty
+mkdir -p public-stub && touch public-stub/.gitkeep</code></pre></div>
+
+  <p><strong>4. Deploy to Firebase Hosting</strong></p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>firebase deploy --only hosting
+
+echo ""
+echo "Your site is live at:"
+echo "  https://$SITE_NAME.web.app"
+echo "  https://$SITE_NAME.firebaseapp.com"</code></pre></div>
+
+  <p><strong>5. Commit the config so it lives in the repo</strong></p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>git add firebase.json public-stub/.gitkeep
+git commit -m "Add Firebase Hosting rewrite to Cloud Run notes-web"
+git push</code></pre></div>
+
+  <div class="callout ok">
+    <strong>Done.</strong>
+    Share <code>https://$SITE_NAME.web.app</code> (or for the example: <code>https://samlearns.web.app</code>). Your existing Cloud Build trigger keeps redeploying the Cloud Run service on every push — Firebase Hosting sits in front and forwards traffic, so you don't need to redeploy hosting again unless you change <code>firebase.json</code>.
+  </div>
+
+  <div class="callout warn">
+    <strong>Prerequisite</strong>
+    The <code>notes-web</code> Cloud Run service must already exist (steps 0–12 of this guide), otherwise the rewrite has nothing to forward to. Verify with: <code>gcloud run services describe notes-web --region=$REGION --format='value(status.url)'</code>
+  </div>
+
+  <h3>Option B — Just rename the Cloud Run service</h3>
+  <p>No new tools. The Cloud Run hostname format is <code>https://&lt;service-name&gt;-&lt;hash&gt;-&lt;region&gt;.a.run.app</code>. You can't remove the hash, but you can change the prefix to anything you like:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Pick your name (lowercase, digits, hyphens; 1-49 chars)
+export NEW_NAME="mynotes"
+
+# Get current image
+export CURRENT_IMAGE=$(gcloud run services describe notes-web \
+  --region=$REGION --format='value(spec.template.spec.containers[0].image)')
+
+# Deploy under the new name
+gcloud run deploy $NEW_NAME \
+  --image=$CURRENT_IMAGE \
+  --region=$REGION \
+  --platform=managed \
+  --allow-unauthenticated \
+  --port=8080
+
+# Get the new URL
+gcloud run services describe $NEW_NAME --region=$REGION --format='value(status.url)'
+
+# Optionally delete the old one
+gcloud run services delete notes-web --region=$REGION --quiet</code></pre></div>
+  <div class="callout warn">
+    <strong>If you go this route, update the Cloud Build pipeline</strong>
+    Edit <code>cloudbuild.yaml</code> and replace every occurrence of <code>notes-web</code> with your new service name, otherwise the next <code>git push</code> will recreate the old <code>notes-web</code> service. Option A doesn't have this problem.
+  </div>
+
+  <h3>Comparison</h3>
+  <table>
+    <tr><th></th><th>Option A — Firebase</th><th>Option B — Rename</th></tr>
+    <tr><td>Final URL</td><td><code>mynotes.web.app</code></td><td><code>mynotes-7x4k.a.run.app</code></td></tr>
+    <tr><td>Setup time</td><td>~5 min</td><td>~1 min</td></tr>
+    <tr><td>Cost</td><td>Free (Spark plan)</td><td>Free</td></tr>
+    <tr><td>Hash in URL</td><td>No</td><td>Yes</td></tr>
+    <tr><td>Affects pipeline?</td><td>No</td><td>Yes — must edit <code>cloudbuild.yaml</code></td></tr>
+  </table>
+
+  <h3>If you ever want a real domain (e.g. <code>mynotes.com</code>)</h3>
+  <p>Buy one at any registrar (~$10/yr) — Namecheap, Porkbun, Cloudflare Registrar are reputable cheap options. Then map it to either the Cloud Run service or the Firebase site:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Map to Cloud Run directly (after verifying ownership in Search Console):
+gcloud beta run domain-mappings create \
+  --service=notes-web \
+  --domain=notes.yourdomain.com \
+  --region=$REGION
+
+# Or map to the Firebase site (simpler, works with apex domains):
+firebase hosting:sites:get $SITE_NAME --project=$PROJECT_ID
+# Then in Firebase Console → Hosting → Add custom domain → follow the wizard.</code></pre></div>
+
+  <!-- ─────────── Reference: teardown ─────────── -->
+  <h2 class="section" id="teardown">Teardown (stop billing)</h2>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud run services delete notes-api --region=$REGION --quiet
+gcloud run services delete notes-web --region=$REGION --quiet
+gcloud artifacts repositories delete $REPO --location=$REGION --quiet
+gcloud storage rm --recursive gs://$BUCKET
+
+# Or nuke the whole project:
+gcloud projects delete $PROJECT_ID</code></pre></div>
+
+  <!-- ─────────── Troubleshooting ─────────── -->
+  <h2 class="section" id="trouble">Troubleshooting</h2>
+  <table>
+    <tr><th>Symptom</th><th>Likely cause / fix</th></tr>
+    <tr>
+      <td>Build fails with <code>permission denied: run.services.update</code></td>
+      <td>Cloud Build SA missing <code>roles/run.admin</code>. Re-run step 10.</td>
+    </tr>
+    <tr>
+      <td>Build fails with <code>iam.serviceaccounts.actAs</code></td>
+      <td>Cloud Build SA needs <code>roles/iam.serviceAccountUser</code> on <code>$SA_EMAIL</code>. Re-run step 10.</td>
+    </tr>
+    <tr>
+      <td>API returns 503 on image upload</td>
+      <td><code>GCP_PROJECT_ID</code> / <code>GCS_BUCKET_NAME</code> aren't set on the service. Check: <code>gcloud run services describe notes-api --region=$REGION</code>. Re-seed with the env-var block from step 6.</td>
+    </tr>
+    <tr>
+      <td>Signed URLs return <code>SignBlob requires…</code></td>
+      <td>Runtime SA missing <code>roles/iam.serviceAccountTokenCreator</code> on itself. Re-run step 6.</td>
+    </tr>
+    <tr>
+      <td>Frontend loads but every API call is a CORS / 404 error</td>
+      <td><code>VITE_API_URL</code> didn't bake into the bundle. Check the <code>get-api-url</code> Cloud Build step output and confirm it printed a real URL.</td>
+    </tr>
+    <tr>
+      <td>Password-reset email links point to <code>placeholder.invalid</code></td>
+      <td>The <code>patch-frontend-url</code> step failed. Re-run the trigger; or patch manually: <code>gcloud run services update notes-api --region=$REGION --update-env-vars="FRONTEND_URL=$WEB_URL"</code></td>
+    </tr>
+    <tr>
+      <td>Trigger doesn't fire on push</td>
+      <td>Check the GitHub App is installed on the repo: <a href="https://github.com/settings/installations" target="_blank">github.com/settings/installations</a>. The <code>--branch-pattern</code> in step 9 only matches <code>main</code> — pushes to other branches are ignored by design.</td>
+    </tr>
+  </table>
+
+</main>
+</div>
+
+<script>
+  document.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const code = btn.parentElement.querySelector('pre code').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+          btn.classList.remove('copied');
+        }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>

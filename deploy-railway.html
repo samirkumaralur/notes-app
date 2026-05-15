@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Notes App — Deploy to Railway with GitHub auto-deploy</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --ink: #1a1a1a;
+    --muted: #5b6470;
+    --line: #e6e8ec;
+    --accent: #8b5cf6;
+    --accent-soft: #f3eeff;
+    --code-bg: #0d1117;
+    --code-ink: #e6edf3;
+    --warn-bg: #fff8e1;
+    --warn-line: #f0c14a;
+    --ok-bg: #e8f5e9;
+    --ok-line: #66bb6a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+    font-size: 16px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    max-width: 1280px;
+    margin: 0 auto;
+    min-height: 100vh;
+  }
+  aside {
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    padding: 24px 18px;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+    overflow-y: auto;
+  }
+  aside h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 18px 0 8px;
+  }
+  aside ol { list-style: none; padding: 0; margin: 0 0 16px; }
+  aside li { margin: 4px 0; }
+  aside a {
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 14px;
+    display: block;
+    padding: 4px 6px;
+    border-radius: 4px;
+  }
+  aside a:hover { background: var(--accent-soft); color: var(--accent); }
+  main { padding: 40px 56px 80px; max-width: 920px; }
+  h1 {
+    font-size: 32px;
+    margin: 0 0 8px;
+    letter-spacing: -0.02em;
+  }
+  .subtitle { color: var(--muted); font-size: 17px; margin: 0 0 28px; }
+  h2.section {
+    font-size: 22px;
+    margin: 48px 0 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    letter-spacing: -0.01em;
+  }
+  h2.section .step-num {
+    display: inline-block;
+    width: 28px; height: 28px;
+    background: var(--accent);
+    color: #fff;
+    text-align: center;
+    line-height: 28px;
+    border-radius: 50%;
+    font-size: 14px;
+    margin-right: 10px;
+    font-weight: 600;
+    vertical-align: 2px;
+  }
+  h3 { font-size: 17px; margin: 24px 0 8px; }
+  p, li { font-size: 15px; }
+  code:not(pre code) {
+    background: #f1f3f5;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.92em;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+  }
+  .codeblock {
+    position: relative;
+    margin: 14px 0;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #1f2630;
+  }
+  .codeblock pre {
+    margin: 0;
+    padding: 14px 16px;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+  }
+  .codeblock pre code { background: none; color: inherit; padding: 0; }
+  .copy-btn {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: rgba(255,255,255,0.08);
+    color: #c9d1d9;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.15); }
+  .copy-btn.copied { background: #2ea043; border-color: #2ea043; color: #fff; }
+  .callout {
+    border-left: 4px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 12px 16px;
+    margin: 16px 0;
+    border-radius: 0 6px 6px 0;
+    font-size: 14.5px;
+  }
+  .callout.warn { border-left-color: var(--warn-line); background: var(--warn-bg); }
+  .callout.ok { border-left-color: var(--ok-line); background: var(--ok-bg); }
+  .callout strong { display: block; margin-bottom: 2px; }
+  .meta {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 24px;
+  }
+  .meta div { font-size: 14px; }
+  .meta strong { color: var(--muted); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  hr { border: none; border-top: 1px solid var(--line); margin: 32px 0; }
+  a { color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { background: #f7f8fa; font-weight: 600; }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .ui-step {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+    font-size: 14.5px;
+  }
+  .ui-step strong { display: block; color: var(--accent); margin-bottom: 4px; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--line); }
+    main { padding: 24px 20px 60px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<aside>
+  <h2>Setup</h2>
+  <ol>
+    <li><a href="#prereq">0. Prerequisites</a></li>
+    <li><a href="#git">1. Push code to GitHub</a></li>
+    <li><a href="#project">2. Create Railway project</a></li>
+    <li><a href="#api-service">3. Add API service</a></li>
+    <li><a href="#api-env">4. API env vars &amp; secrets</a></li>
+    <li><a href="#storage">5. Wire up GCS storage</a></li>
+    <li><a href="#api-domain">6. Generate API URL</a></li>
+    <li><a href="#web-service">7. Add Web service</a></li>
+    <li><a href="#web-env">8. Web build args</a></li>
+    <li><a href="#web-domain">9. Generate Web URL</a></li>
+    <li><a href="#patch">10. Patch FRONTEND_URL</a></li>
+    <li><a href="#test">11. Open the site</a></li>
+  </ol>
+  <h2>Reference</h2>
+  <ol>
+    <li><a href="#auto">Auto-deploy on push</a></li>
+    <li><a href="#updates">Pushing updates</a></li>
+    <li><a href="#logs">Logs &amp; debug</a></li>
+    <li><a href="#name">Custom site name</a></li>
+    <li><a href="#cli">Optional: Railway CLI</a></li>
+    <li><a href="#trouble">Troubleshooting</a></li>
+  </ol>
+</aside>
+
+<main>
+  <h1>Deploy the Notes app to Railway</h1>
+  <p class="subtitle">Two services (API + Web) in one Railway project, connected to your GitHub repo. Every push to <code>main</code> auto-deploys both.</p>
+
+  <div class="meta">
+    <div><strong>Time</strong>~20 min first time<br/>~2 min per push after</div>
+    <div><strong>Cost</strong>Hobby plan: $5/mo<br/>(includes $5 usage credit)</div>
+    <div><strong>Stack</strong>Railway · GitHub · GCS (storage only)</div>
+    <div><strong>Trigger</strong>Push to <code>main</code> → both services rebuild &amp; redeploy</div>
+  </div>
+
+  <div class="callout warn">
+    <strong>Heads up — Railway has no free tier</strong>
+    The Hobby plan is $5/month and includes $5 of usage credit. For a small personal app, actual usage is well under the credit, so effective cost is ~$0–5/mo. You'll add a credit card during signup.
+  </div>
+
+  <div class="callout">
+    <strong>Why GCS for attachments?</strong>
+    Railway has no built-in object storage. Your server (<code>server/services/storage.js</code>) is already wired to use Google Cloud Storage with signed URLs. We'll keep that — you only need a GCS bucket and a service-account key. If you skip attachments entirely you can drop GCS, but uploads break.
+  </div>
+
+  <!-- ─────────── 0. Prereq ─────────── -->
+  <h2 class="section" id="prereq"><span class="step-num">0</span>Prerequisites</h2>
+  <ol>
+    <li>A <a href="https://github.com" target="_blank">GitHub</a> account.</li>
+    <li>A <a href="https://railway.com" target="_blank">Railway</a> account (sign up with GitHub — fastest).</li>
+    <li>A GCS bucket + service-account key JSON for attachments. Skip to <a href="#storage">Step 5</a> for setup commands if you don't have one.</li>
+    <li>Your Turso database URL + auth token (already in <code>server/.env</code>).</li>
+  </ol>
+
+  <!-- ─────────── 1. Git ─────────── -->
+  <h2 class="section" id="git"><span class="step-num">1</span>Push code to GitHub</h2>
+  <p>From the repo root:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>cd /Users/samiralur/git/notes-app
+
+git init -b main
+git add .
+git commit -m "Initial commit: Notes app"</code></pre></div>
+  <p>Create a private repo on GitHub at <a href="https://github.com/new" target="_blank">github.com/new</a> named <code>notes-app</code> (no README, no license). Then:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Replace &lt;YOUR_GH_USER&gt; with your GitHub username
+git remote add origin https://github.com/&lt;YOUR_GH_USER&gt;/notes-app.git
+git push -u origin main</code></pre></div>
+  <div class="callout warn">
+    <strong>Confirm no secrets in git</strong>
+    The root <code>.gitignore</code> excludes <code>.env</code>, <code>node_modules</code>, <code>uploads/</code>, and GCP key files. Run <code>git status</code> before the push and confirm no <code>.env</code> file is staged.
+  </div>
+
+  <!-- ─────────── 2. Project ─────────── -->
+  <h2 class="section" id="project"><span class="step-num">2</span>Create the Railway project</h2>
+  <div class="ui-step">
+    <strong>In the browser:</strong>
+    <ol>
+      <li>Go to <a href="https://railway.com/new" target="_blank">railway.com/new</a>.</li>
+      <li>Click <strong>Deploy from GitHub repo</strong>.</li>
+      <li>If first time: Railway asks for permission to read your repos — install the <strong>Railway</strong> GitHub App and pick "Only select repositories" → choose <code>notes-app</code>.</li>
+      <li>Select the <code>notes-app</code> repo. Railway will offer to deploy it as a single service.</li>
+      <li>Click <strong>Add variables</strong> later (we'll do this per-service in step 4). For now click <strong>Deploy</strong> — it will fail because we haven't told it which subdirectory yet. That's expected.</li>
+    </ol>
+  </div>
+  <p>Once the project exists, Railway opens the project canvas. You should see one failed service. We'll convert it into the API service in the next step.</p>
+
+  <!-- ─────────── 3. API Service ─────────── -->
+  <h2 class="section" id="api-service"><span class="step-num">3</span>Configure the API service</h2>
+  <div class="ui-step">
+    <strong>Click the failing service → Settings tab:</strong>
+    <ul>
+      <li><strong>Service Name</strong>: rename to <code>notes-api</code></li>
+      <li><strong>Source → Root Directory</strong>: set to <code>/server</code></li>
+      <li><strong>Build → Builder</strong>: leave as <strong>Dockerfile</strong> (Railway auto-detects <code>server/Dockerfile</code>)</li>
+      <li><strong>Deploy → Start Command</strong>: leave empty (the Dockerfile's <code>CMD</code> is used)</li>
+      <li><strong>Networking → Public Networking</strong>: don't generate a domain yet (we'll do it in step 6)</li>
+    </ul>
+  </div>
+  <p>Railway will auto-redeploy on save. It'll fail again — we still need env vars. That's next.</p>
+
+  <!-- ─────────── 4. API env vars ─────────── -->
+  <h2 class="section" id="api-env"><span class="step-num">4</span>Set API env vars &amp; secrets</h2>
+  <p>Open the <code>notes-api</code> service → <strong>Variables</strong> tab → click <strong>Raw Editor</strong> to paste in bulk. Substitute your real values for everything in <code>&lt;…&gt;</code>:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>NODE_ENV=production
+APP_NAME=My Notes
+PORT=8080
+
+# Turso DB — copy from your local server/.env
+TURSO_DATABASE_URL=libsql://notes-app-samiralur.aws-ap-south-1.turso.io
+TURSO_AUTH_TOKEN=&lt;paste TURSO_AUTH_TOKEN&gt;
+
+# JWT — generate a fresh one for prod, do NOT reuse local:
+#   openssl rand -hex 32
+JWT_SECRET=&lt;paste 64-char hex string&gt;
+
+# Resend (optional — leave blank if you skipped Resend)
+RESEND_API_KEY=&lt;paste RESEND_API_KEY&gt;
+EMAIL_FROM=onboarding@resend.dev
+
+# GCS (set in step 5)
+GCP_PROJECT_ID=&lt;your-gcp-project-id&gt;
+GCS_BUCKET_NAME=&lt;your-bucket-name&gt;
+GCP_SERVICE_ACCOUNT_JSON=&lt;paste full JSON in step 5&gt;
+
+# Frontend URL — placeholder for now, we patch it in step 10
+FRONTEND_URL=https://placeholder.invalid</code></pre></div>
+  <div class="callout">
+    <strong>How secrets work on Railway</strong>
+    Variables set in the dashboard are encrypted at rest, injected as env vars at container start, and never appear in build logs. Your code reads them with plain <code>process.env.X</code> — no SDK calls needed. To mark a variable as a secret (hidden in the UI even from you), click the eye icon next to it after saving.
+  </div>
+
+  <!-- ─────────── 5. Storage ─────────── -->
+  <h2 class="section" id="storage"><span class="step-num">5</span>Wire up GCS storage</h2>
+  <p>Skip this step if you already have a GCS bucket and SA key from the GCP guide — just paste those values into the variables above.</p>
+
+  <h3>5a. Create a bucket + service account (one-time, on GCP)</h3>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Pick names
+export PROJECT_ID="samlearns"
+export REGION="asia-south1"
+export BUCKET="$PROJECT_ID-attachments"
+
+# Create + enable
+gcloud projects create $PROJECT_ID --name="Notes App"
+gcloud config set project $PROJECT_ID
+gcloud services enable storage.googleapis.com iamcredentials.googleapis.com
+
+# Bucket
+gcloud storage buckets create gs://$BUCKET \
+  --location=$REGION \
+  --uniform-bucket-level-access \
+  --public-access-prevention
+
+# Service account that Railway will impersonate
+export SA_EMAIL="notes-api-sa@$PROJECT_ID.iam.gserviceaccount.com"
+
+gcloud iam service-accounts create notes-api-sa \
+  --display-name="Notes API runtime SA"
+
+# Grant bucket access
+gcloud storage buckets add-iam-policy-binding gs://$BUCKET \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/storage.objectAdmin"
+
+# Allow this SA to sign URLs for itself (required for V4 signed URLs)
+gcloud iam service-accounts add-iam-policy-binding $SA_EMAIL \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/iam.serviceAccountTokenCreator"</code></pre></div>
+
+  <h3>5b. Generate a service-account key</h3>
+  <p>Railway needs a JSON key to authenticate to GCS (it can't use Workload Identity like Cloud Run can).</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>gcloud iam service-accounts keys create ~/notes-api-sa-key.json \
+  --iam-account=$SA_EMAIL
+
+# Print it as a single line for pasting into Railway:
+cat ~/notes-api-sa-key.json | tr -d '\n'</code></pre></div>
+  <div class="callout warn">
+    <strong>Treat this key like a password</strong>
+    Anyone with it can read/write your bucket. Don't commit it (the root <code>.gitignore</code> already excludes <code>*.gcp-key.json</code>). After pasting into Railway, delete the local file: <code>rm ~/notes-api-sa-key.json</code>.
+  </div>
+
+  <h3>5c. Paste into Railway</h3>
+  <p>Back in the <code>notes-api</code> Variables tab, set:</p>
+  <ul>
+    <li><code>GCP_PROJECT_ID</code> = your project ID</li>
+    <li><code>GCS_BUCKET_NAME</code> = your bucket name</li>
+    <li><code>GCP_SERVICE_ACCOUNT_JSON</code> = the entire JSON output from above (one giant line)</li>
+  </ul>
+  <p>Save. Railway redeploys. Watch the deploy logs — you should see:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>[storage] driver: GCS · bucket: gs://&lt;your-bucket&gt; · credentials: inline JSON</code></pre></div>
+
+  <!-- ─────────── 6. API domain ─────────── -->
+  <h2 class="section" id="api-domain"><span class="step-num">6</span>Generate a public URL for the API</h2>
+  <div class="ui-step">
+    <strong>notes-api → Settings → Networking:</strong>
+    <ul>
+      <li>Click <strong>Generate Domain</strong> under Public Networking.</li>
+      <li>Railway gives you something like <code>https://notes-api-production-xxxx.up.railway.app</code>.</li>
+      <li>Copy this URL — you'll need it in step 8.</li>
+    </ul>
+  </div>
+  <p>Sanity check (paste your URL into the curl):</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>curl -s https://&lt;your-api-url&gt;.up.railway.app/api/health
+# → {"ok":true}</code></pre></div>
+
+  <!-- ─────────── 7. Web service ─────────── -->
+  <h2 class="section" id="web-service"><span class="step-num">7</span>Add the Web service</h2>
+  <div class="ui-step">
+    <strong>In the project canvas:</strong>
+    <ol>
+      <li>Click <strong>+ New</strong> (top-right) → <strong>GitHub Repo</strong> → pick <code>notes-app</code> again.</li>
+      <li>A new service appears. Open it → <strong>Settings</strong>:
+        <ul>
+          <li><strong>Service Name</strong>: <code>notes-web</code></li>
+          <li><strong>Source → Root Directory</strong>: <code>/client</code></li>
+          <li><strong>Build → Builder</strong>: <strong>Dockerfile</strong> (auto-detects <code>client/Dockerfile</code>)</li>
+        </ul>
+      </li>
+    </ol>
+  </div>
+
+  <!-- ─────────── 8. Web build args ─────────── -->
+  <h2 class="section" id="web-env"><span class="step-num">8</span>Set the API URL as a build arg</h2>
+  <p>The React bundle needs <code>VITE_API_URL</code> baked in <em>at build time</em> (not runtime — the Dockerfile uses it as a Docker <code>--build-arg</code>). Railway passes service variables as build args automatically.</p>
+  <div class="ui-step">
+    <strong>notes-web → Variables tab → Raw Editor:</strong>
+    <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Use the URL from step 6
+VITE_API_URL=https://&lt;your-api-url&gt;.up.railway.app
+PORT=8080</code></pre></div>
+  </div>
+  <p>Save. Railway rebuilds the web container with the API URL embedded.</p>
+
+  <!-- ─────────── 9. Web domain ─────────── -->
+  <h2 class="section" id="web-domain"><span class="step-num">9</span>Generate a public URL for the Web</h2>
+  <div class="ui-step">
+    <strong>notes-web → Settings → Networking → Generate Domain.</strong>
+    Railway returns something like <code>https://notes-web-production-yyyy.up.railway.app</code>. Copy it.
+  </div>
+
+  <!-- ─────────── 10. Patch FRONTEND_URL ─────────── -->
+  <h2 class="section" id="patch"><span class="step-num">10</span>Patch the API's <code>FRONTEND_URL</code></h2>
+  <p>So password-reset emails point at the live web URL.</p>
+  <div class="ui-step">
+    <strong>notes-api → Variables → edit <code>FRONTEND_URL</code>:</strong>
+    Set it to the web URL from step 9, e.g. <code>https://notes-web-production-yyyy.up.railway.app</code>. Save — Railway redeploys the API.
+  </div>
+
+  <!-- ─────────── 11. Open ─────────── -->
+  <h2 class="section" id="test"><span class="step-num">11</span>Open your site</h2>
+  <p>Open the web URL from step 9 in a browser. Register, create a note, paste a screenshot, attach a PDF — everything should work end-to-end.</p>
+  <div class="callout ok">
+    <strong>Done.</strong>
+    The web URL is your public website link. Share it. Every <code>git push</code> to <code>main</code> now redeploys both services automatically.
+  </div>
+
+  <hr/>
+
+  <!-- ─────────── Auto-deploy ─────────── -->
+  <h2 class="section" id="auto">Auto-deploy on push (already wired)</h2>
+  <p>Both services were created from the GitHub repo, so Railway has already configured a webhook. By default:</p>
+  <ul>
+    <li>Push to <code>main</code> → both <code>notes-api</code> and <code>notes-web</code> rebuild &amp; redeploy in parallel (~1–3 min each).</li>
+    <li>Push to a non-main branch → no deploy.</li>
+    <li>PR opened → Railway can spin up an isolated preview environment if you enable <strong>PR Environments</strong> under Project Settings (off by default; turn on if you want preview deploys).</li>
+  </ul>
+  <p>To change which branch deploys:</p>
+  <div class="ui-step">
+    <strong>Service → Settings → Source → Branch.</strong>
+    Pick a different branch. Save.
+  </div>
+  <p>To pause auto-deploy:</p>
+  <div class="ui-step">
+    <strong>Service → Settings → Source → toggle off "Auto Deploy".</strong>
+    Useful if you want manual control via the "Deploy" button.
+  </div>
+
+  <!-- ─────────── Updates ─────────── -->
+  <h2 class="section" id="updates">Pushing updates</h2>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code>git add .
+git commit -m "feat: add markdown preview"
+git push</code></pre></div>
+  <p>Open the Railway project page to watch both services rebuild. Old deployments stay around — to roll back, click a previous deployment in the service's <strong>Deployments</strong> tab → <strong>Redeploy</strong>.</p>
+
+  <!-- ─────────── Logs ─────────── -->
+  <h2 class="section" id="logs">Logs &amp; debugging</h2>
+  <p>In the Railway dashboard, each service has three log views:</p>
+  <table>
+    <tr><th>View</th><th>What it shows</th></tr>
+    <tr><td><strong>Build Logs</strong></td><td>Docker build output — errors here usually mean a missing dep or wrong Root Directory</td></tr>
+    <tr><td><strong>Deploy Logs</strong></td><td>Container startup — env-var problems and crash loops show here</td></tr>
+    <tr><td><strong>HTTP Logs</strong></td><td>Per-request access log with status codes and latency</td></tr>
+  </table>
+  <p>Logs stream live in the browser. For terminal access, install the CLI (<a href="#cli">below</a>) and run <code>railway logs</code>.</p>
+
+  <!-- ─────────── Custom name ─────────── -->
+  <h2 class="section" id="name">Pick a custom site name (free)</h2>
+  <p>The auto-generated <code>*.up.railway.app</code> URL is ugly. Two paths to a cleaner name:</p>
+
+  <h3>Option A — Rename the auto-generated subdomain</h3>
+  <div class="ui-step">
+    <strong>notes-web → Settings → Networking → click the existing domain → Edit:</strong>
+    Change the prefix to anything globally unused, e.g. <code>samirnotes</code>. Final URL: <code>https://samirnotes.up.railway.app</code>. Auto HTTPS, no DNS needed.
+  </div>
+
+  <h3>Option B — Custom domain you own</h3>
+  <p>If you own e.g. <code>samirnotes.com</code>:</p>
+  <div class="ui-step">
+    <strong>notes-web → Settings → Networking → Custom Domain → enter your domain.</strong>
+    Railway prints a CNAME target (something like <code>xxxxx.up.railway.app</code>). Add a CNAME record at your registrar pointing your domain at it. Once DNS propagates (~5 min), Railway issues a managed TLS cert automatically.
+  </div>
+  <div class="callout">
+    <strong>Apex domains</strong>
+    For root domains (<code>samirnotes.com</code> with no subdomain), use ALIAS/ANAME records if your registrar supports them, or use a registrar like Cloudflare that provides "CNAME flattening".
+  </div>
+
+  <!-- ─────────── CLI ─────────── -->
+  <h2 class="section" id="cli">Optional: Railway CLI</h2>
+  <p>The dashboard handles 95% of operations. The CLI is useful for tailing logs, running one-off commands, and scripting:</p>
+  <div class="codeblock"><button class="copy-btn">Copy</button><pre><code># Install
+brew install railway
+
+# Login (opens browser)
+railway login
+
+# Link this folder to your project
+cd /Users/samiralur/git/notes-app
+railway link
+
+# Tail logs of a specific service
+railway logs --service notes-api
+
+# Run a one-off command in the service's environment (with all env vars loaded)
+railway run --service notes-api node -e 'console.log(Object.keys(process.env))'
+
+# Deploy current directory without going through git (useful for hotfix testing)
+railway up --service notes-api</code></pre></div>
+
+  <!-- ─────────── Troubleshooting ─────────── -->
+  <h2 class="section" id="trouble">Troubleshooting</h2>
+  <table>
+    <tr><th>Symptom</th><th>Likely cause / fix</th></tr>
+    <tr>
+      <td>Build fails: <code>npm ci</code> exits with "package.json not found"</td>
+      <td><strong>Root Directory</strong> isn't set. notes-api → <code>/server</code>, notes-web → <code>/client</code>.</td>
+    </tr>
+    <tr>
+      <td>API container crashes on startup with "Missing TURSO_AUTH_TOKEN"</td>
+      <td>Variable not set or has trailing whitespace. Re-paste in the Raw Editor.</td>
+    </tr>
+    <tr>
+      <td>API logs show <code>[storage] driver: local filesystem</code></td>
+      <td><code>GCP_PROJECT_ID</code> or <code>GCS_BUCKET_NAME</code> isn't set on the API service. Both required for GCS mode to activate.</td>
+    </tr>
+    <tr>
+      <td>Image upload returns 503 with "GCP_SERVICE_ACCOUNT_JSON is not valid JSON"</td>
+      <td>The pasted JSON got mangled — newlines or quotes broken. Paste it as a single line via the Raw Editor, not the per-variable input.</td>
+    </tr>
+    <tr>
+      <td>Signed URLs return <code>SignBlob requires…</code></td>
+      <td>The service account is missing <code>roles/iam.serviceAccountTokenCreator</code> on itself. Re-run that binding from Step 5a.</td>
+    </tr>
+    <tr>
+      <td>Frontend loads but API calls return CORS / 404 errors</td>
+      <td><code>VITE_API_URL</code> wasn't set on notes-web before the build, or has a trailing slash. Set it (no trailing slash) and trigger a rebuild from the Deployments tab.</td>
+    </tr>
+    <tr>
+      <td>Password reset email links point to <code>placeholder.invalid</code></td>
+      <td><code>FRONTEND_URL</code> on the API still has the placeholder. Update it to the web URL (Step 10) and save — Railway redeploys.</td>
+    </tr>
+    <tr>
+      <td>Push to main doesn't trigger a deploy</td>
+      <td>Check the GitHub App is installed: <a href="https://github.com/settings/installations" target="_blank">github.com/settings/installations</a>. Confirm the service's <strong>Branch</strong> setting is <code>main</code> and <strong>Auto Deploy</strong> is on.</td>
+    </tr>
+    <tr>
+      <td>Bill is higher than $5</td>
+      <td>Check Project → <strong>Usage</strong> tab. Most often: services running 24/7 (Railway doesn't scale to zero by default). Either set lower memory limits or add a sleep schedule via Railway cron.</td>
+    </tr>
+  </table>
+
+</main>
+</div>
+
+<script>
+  document.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const code = btn.parentElement.querySelector('pre code').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+          btn.classList.remove('copied');
+        }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log
+.env
+.env.*
+*.gcp-key.json
+gcp-key.json
+uploads/
+.git
+.gitignore
+.DS_Store
+Dockerfile
+.dockerignore

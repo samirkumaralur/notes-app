@@ -1,0 +1,9 @@
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: #faf8f4;
+  color: #1c1917;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}

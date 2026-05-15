@@ -1,0 +1,28 @@
+# Build the client container with the API URL baked into the React bundle.
+# Invoke from the repo root:
+#   gcloud builds submit ./client \
+#     --config ./client/cloudbuild.yaml \
+#     --substitutions=_API_URL=<your-api-url>,_IMAGE=<region>-docker.pkg.dev/<project>/<repo>/notes-web:<tag>
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - VITE_API_URL=${_API_URL}
+      - -t
+      - ${_IMAGE}
+      - .
+
+  - name: gcr.io/cloud-builders/docker
+    args: [push, ${_IMAGE}]
+
+substitutions:
+  _API_URL: ""
+  _IMAGE: ""
+
+images:
+  - ${_IMAGE}
+
+options:
+  logging: CLOUD_LOGGING_ONLY
