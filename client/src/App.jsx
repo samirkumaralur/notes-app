@@ -12,13 +12,26 @@ import {
   Avatar,
   Divider,
   Tooltip,
+  Drawer,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
 } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
+import MenuIcon from "@mui/icons-material/Menu";
+import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
+import NoteAltOutlinedIcon from "@mui/icons-material/NoteAltOutlined";
+import HubIcon from "@mui/icons-material/Hub";
 import { useState } from "react";
 import Landing from "./pages/Landing.jsx";
+import Home from "./pages/Home.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
 import Notes from "./pages/Notes.jsx";
+import Models from "./pages/Models.jsx";
+import ModelSnapshot from "./pages/ModelSnapshot.jsx";
 import ForgotPassword from "./pages/ForgotPassword.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
@@ -134,15 +147,81 @@ function UserMenu() {
   );
 }
 
+function NavDrawer({ open, onClose }) {
+  const { pathname } = useLocation();
+  const items = [
+    { label: "Home", to: "/", icon: <HomeOutlinedIcon /> },
+    { label: "Notes", to: "/notes", icon: <NoteAltOutlinedIcon /> },
+    { label: "Models", to: "/models", icon: <HubIcon /> },
+  ];
+
+  return (
+    <Drawer anchor="left" open={open} onClose={onClose}>
+      <Box sx={{ width: 260, pt: 2 }} role="presentation">
+        <Box sx={{ px: 2, pb: 2 }}>
+          <Logo />
+        </Box>
+        <Divider />
+        <List sx={{ pt: 1 }}>
+          {items.map((item) => {
+            const selected = pathname === item.to;
+            return (
+              <ListItem key={item.to} disablePadding>
+                <ListItemButton
+                  component={RouterLink}
+                  to={item.to}
+                  selected={selected}
+                  onClick={onClose}
+                  sx={{
+                    mx: 1,
+                    borderRadius: 1,
+                    "&.Mui-selected": {
+                      bgcolor: "rgba(79, 70, 229, 0.08)",
+                      "&:hover": { bgcolor: "rgba(79, 70, 229, 0.12)" },
+                    },
+                  }}
+                >
+                  <ListItemIcon sx={{ minWidth: 40, color: selected ? "#4f46e5" : "#78716c" }}>
+                    {item.icon}
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={item.label}
+                    primaryTypographyProps={{
+                      fontSize: 14,
+                      fontWeight: selected ? 600 : 500,
+                      color: selected ? "#4f46e5" : "#1c1917",
+                    }}
+                  />
+                </ListItemButton>
+              </ListItem>
+            );
+          })}
+        </List>
+      </Box>
+    </Drawer>
+  );
+}
+
 function AppHeader() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const isLanding = pathname === "/" && !user;
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
     <AppBar position="sticky" elevation={0}>
       <Container maxWidth={isLanding ? "lg" : false} sx={{ px: { xs: 2, sm: 3, md: 4 } }}>
         <Toolbar disableGutters sx={{ minHeight: 64 }}>
+          {user && (
+            <IconButton
+              edge="start"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="open navigation menu"
+              sx={{ mr: 1.5, color: "#44403c" }}
+            >
+              <MenuIcon />
+            </IconButton>
+          )}
           <Box sx={{ flexGrow: 1 }}>
             <Logo />
           </Box>
@@ -160,6 +239,7 @@ function AppHeader() {
           )}
         </Toolbar>
       </Container>
+      {user && <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />}
     </AppBar>
   );
 }
@@ -223,8 +303,10 @@ export default function App() {
       ) : (
         <Box sx={{ flexGrow: 1, py: { xs: 4, sm: 6 }, px: { xs: 2, sm: 3, md: 4 } }}>
           <Routes>
-            <Route path="/" element={user ? <Notes /> : <Navigate to="/login" />} />
+            <Route path="/" element={user ? <Home /> : <Navigate to="/login" />} />
             <Route path="/notes" element={<PrivateRoute><Notes /></PrivateRoute>} />
+            <Route path="/models" element={<PrivateRoute><Models /></PrivateRoute>} />
+            <Route path="/models/snapshots/:id" element={<PrivateRoute><ModelSnapshot /></PrivateRoute>} />
             <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
             <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
             <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />

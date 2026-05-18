@@ -68,5 +68,41 @@ export async function initDb() {
     `CREATE INDEX IF NOT EXISTS idx_attachments_note_id ON attachments(note_id);`
   );
 
-  console.log("DB ready (users, notes, password_reset_tokens, attachments)");
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS radar_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source TEXT NOT NULL,
+      external_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT,
+      url TEXT NOT NULL,
+      author TEXT,
+      published_at TEXT,
+      metrics_json TEXT,
+      fetched_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(source, external_id)
+    );
+  `);
+
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_radar_items_published ON radar_items(published_at DESC);`
+  );
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_radar_items_source ON radar_items(source);`
+  );
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS model_snapshots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      period TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_model_snapshots_created ON model_snapshots(created_at DESC);`
+  );
+
+  console.log("DB ready (users, notes, password_reset_tokens, attachments, radar_items, model_snapshots)");
 }

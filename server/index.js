@@ -8,6 +8,8 @@ import authRoutes from "./routes/auth.js";
 import notesRoutes from "./routes/notes.js";
 import attachmentsRoutes from "./routes/attachments.js";
 import localFilesRoutes from "./routes/localFiles.js";
+import radarRoutes from "./routes/radar.js";
+import modelsRoutes from "./routes/models.js";
 import { authRequired } from "./middleware/auth.js";
 
 dotenv.config();
@@ -25,6 +27,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api", localFilesRoutes);
 app.use("/api/notes", authRequired, notesRoutes);
 app.use("/api", authRequired, attachmentsRoutes);
+app.use("/api/radar", authRequired, radarRoutes);
+app.use("/api/models", authRequired, modelsRoutes);
 
 const port = process.env.PORT || 8080;
 initDb()
